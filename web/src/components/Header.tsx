@@ -30,21 +30,15 @@ const Header: React.FC = () => {
             alignItems: 'center',
             gap: '0.75rem'
           }}>
-            <div style={{
-              width: '2rem',
-              height: '2rem',
-              background: 'var(--gradient-primary)',
-              borderRadius: '0.5rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}>
-              <span style={{
-                color: 'white',
-                fontWeight: 'bold',
-                fontSize: '1rem'
-              }}>P</span>
-            </div>
+            <img 
+              src="/images/logo/logo.png" 
+              alt="PolySpector Logo" 
+              style={{
+                width: '2.5rem',
+                height: '2.5rem',
+                objectFit: 'contain'
+              }}
+            />
             <div>
               <h1 style={{
                 fontSize: '1.25rem',
