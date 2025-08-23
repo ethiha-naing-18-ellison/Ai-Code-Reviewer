@@ -1,38 +1,34 @@
-// JavaScript test file with various issues
-const apiKey = "sk-1234567890abcdef"; // Hardcoded secret
+// JavaScript file with common issues
+var api_key = "sk-1234567890abcdef"; // Hardcoded secret
 
-function badFunction(items = []) { // Mutable default
-    var unusedVar = "never used"; // Using var instead of let/const
+function badFunction(items, config) {
+    var unused_var = "this is never used";
     
-    try {
-        const result = items[0];
-        eval("console.log(result)"); // Dangerous eval usage
-        document.write("<script>alert('xss')</script>"); // Unsafe document.write
-        element.innerHTML = userInput; // XSS risk
-        location.href = userInput; // Unvalidated redirect
-    } catch (e) { // Broad catch
-        // Empty catch block
+    console.log("Debug info"); // Console.log in production
+    
+    // Loose equality
+    if (items == null) {
+        return false;
     }
     
-    // Nested loops (performance issue)
-    for (let i = 0; i < 10; i++) {
-        for (let j = 0; j < 10; j++) {
-            for (let k = 0; k < 10; k++) {
-                document.querySelector('.item'); // DOM query in loop
-            }
-        }
-    }
+    // String concatenation
+    var message = "Hello " + "World";
     
-    // Weak equality
-    if (result == "test") {
-        console.log("weak equality");
-    }
+    // Dangerous eval usage
+    eval("console.log('dangerous')");
     
-    return result;
+    // innerHTML usage
+    document.getElementById("output").innerHTML = message;
+    
+    return true;
 }
 
-// Arrow function
-const arrowFunc = () => {
-    const hash = md5("password"); // Weak MD5 hashing
-    return hash;
-};
+// Unused variable
+var unused_global = "never referenced";
+
+// Missing semicolon
+var x = 5
+var y = 10
+
+// Template literal opportunity
+var fullName = "John" + " " + "Doe";

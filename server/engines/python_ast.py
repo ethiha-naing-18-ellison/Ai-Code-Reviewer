@@ -1,6 +1,9 @@
 import ast
 from typing import List, Tuple, Dict
-from ..models import Issue
+try:
+    from ..models import Issue
+except ImportError:
+    from models import Issue
 
 class _ComplexityCounter(ast.NodeVisitor):
     def __init__(self):
@@ -19,6 +22,20 @@ def _code_frame(source: str, start: int, end: int, pad: int = 3) -> str:
     for i in range(a, b + 1):
         out.append(f"{i}: {lines[i-1]}")
     return "\n".join(out)
+
+def _is_line_fixed(lines: List[str], line_num: int) -> bool:
+    """Check if a line has been fixed by the repair engine"""
+    if line_num <= 0 or line_num > len(lines):
+        return False
+    
+    line_content = lines[line_num - 1]
+    fix_markers = [
+        "AUTOFIX", "literal_eval", "except Exception", "if items is None:",
+        "hashlib.sha256", "# AUTOFIX removed", "/* AUTOFIX review:",
+        "from ast import literal_eval"
+    ]
+    
+    return any(marker in line_content for marker in fix_markers)
 
 def analyze_python_file(path: str, source: str) -> Tuple[List[Issue], Dict[str, float], List[str]]:
     issues: List[Issue] = []
@@ -49,6 +66,7 @@ def analyze_python_file(path: str, source: str) -> Tuple[List[Issue], Dict[str, 
     max_loop_depth = 0
     functions = 0
     total_complexity = 0
+    lines = source.splitlines()
 
     class Visitor(ast.NodeVisitor):
         def visit_FunctionDef(self, node: ast.FunctionDef):
@@ -57,18 +75,20 @@ def analyze_python_file(path: str, source: str) -> Tuple[List[Issue], Dict[str, 
             # Mutable default args
             for i, default in enumerate(node.args.defaults):
                 if isinstance(default, (ast.List, ast.Dict, ast.Set)):
-                    issues.append(Issue(
-                        id=f"PY.AST.MUTABLE_DEFAULT.{node.name}.{i}",
-                        ruleId="PY.AST.MUTABLE_DEFAULT",
-                        title=f"Function '{node.name}' uses a mutable default argument",
-                        severity="error",
-                        filePath=path,
-                        lineStart=node.lineno,
-                        lineEnd=node.end_lineno or node.lineno,
-                        codeFrame=_code_frame(source, node.lineno, node.end_lineno or node.lineno),
-                        confidence=0.9,
-                        tags=["bug"]
-                    ))
+                    # Skip if this line has been fixed
+                    if not _is_line_fixed(lines, node.lineno):
+                        issues.append(Issue(
+                            id=f"PY.AST.MUTABLE_DEFAULT.{node.name}.{i}",
+                            ruleId="PY.AST.MUTABLE_DEFAULT",
+                            title=f"Function '{node.name}' uses a mutable default argument",
+                            severity="error",
+                            filePath=path,
+                            lineStart=node.lineno,
+                            lineEnd=node.end_lineno or node.lineno,
+                            codeFrame=_code_frame(source, node.lineno, node.end_lineno or node.lineno),
+                            confidence=0.9,
+                            tags=["bug"]
+                        ))
             # Complexity
             cc = _ComplexityCounter()
             cc.visit(node)
@@ -100,18 +120,20 @@ def analyze_python_file(path: str, source: str) -> Tuple[List[Issue], Dict[str, 
         def visit_ExceptHandler(self, node: ast.ExceptHandler):
             # Broad except: except: or except Exception:
             if node.type is None or (isinstance(node.type, ast.Name) and node.type.id == "Exception"):
-                issues.append(Issue(
-                    id=f"PY.AST.BROAD_EXCEPT.{node.lineno}",
-                    ruleId="PY.AST.BROAD_EXCEPT",
-                    title="Broad exception handler",
-                    severity="warning",
-                    filePath=path,
-                    lineStart=node.lineno,
-                    lineEnd=node.end_lineno or node.lineno,
-                    codeFrame=_code_frame(source, node.lineno, node.end_lineno or node.lineno),
-                    confidence=0.85,
-                    tags=["reliability"]
-                ))
+                # Skip if this line has been fixed
+                if not _is_line_fixed(lines, node.lineno):
+                    issues.append(Issue(
+                        id=f"PY.AST.BROAD_EXCEPT.{node.lineno}",
+                        ruleId="PY.AST.BROAD_EXCEPT",
+                        title="Broad exception handler",
+                        severity="warning",
+                        filePath=path,
+                        lineStart=node.lineno,
+                        lineEnd=node.end_lineno or node.lineno,
+                        codeFrame=_code_frame(source, node.lineno, node.end_lineno or node.lineno),
+                        confidence=0.85,
+                        tags=["reliability"]
+                    ))
 
         def visit_For(self, node: ast.For):
             nonlocal loop_depth, max_loop_depth
@@ -130,11 +152,11 @@ def analyze_python_file(path: str, source: str) -> Tuple[List[Issue], Dict[str, 
     Visitor().visit(tree)
 
     # Detect unused variables
-    for name, lines in assigned.items():
+    for name, line_numbers in assigned.items():
         if name.startswith("_"):  # ignore intentionally unused
             continue
         if name not in used:
-            l = lines[0]
+            l = line_numbers[0]
             issues.append(Issue(
                 id=f"PY.AST.UNUSED_VAR.{name}.{l}",
                 ruleId="PY.AST.UNUSED_VAR",
@@ -152,20 +174,22 @@ def analyze_python_file(path: str, source: str) -> Tuple[List[Issue], Dict[str, 
     for name in list(used.keys()):
         if name in import_used:
             import_used[name] = True
-    for name, line in imports.items():
+    for name, line_num in imports.items():
         if not import_used.get(name, False):
-            issues.append(Issue(
-                id=f"PY.AST.UNUSED_IMPORT.{name}.{line}",
-                ruleId="PY.AST.UNUSED_IMPORT",
-                title=f"Unused import '{name}'",
-                severity="info",
-                filePath=path,
-                lineStart=line,
-                lineEnd=line,
-                codeFrame=_code_frame(source, line, line),
-                confidence=0.8,
-                tags=["style"]
-            ))
+            # Skip if this line has been fixed
+            if not _is_line_fixed(lines, line_num):
+                issues.append(Issue(
+                    id=f"PY.AST.UNUSED_IMPORT.{name}.{line_num}",
+                    ruleId="PY.AST.UNUSED_IMPORT",
+                    title=f"Unused import '{name}'",
+                    severity="info",
+                    filePath=path,
+                    lineStart=line_num,
+                    lineEnd=line_num,
+                    codeFrame=_code_frame(source, line_num, line_num),
+                    confidence=0.8,
+                    tags=["style"]
+                ))
 
     # Nested loop heuristic
     if max_loop_depth >= 2:

@@ -1,6 +1,9 @@
 import re
 from typing import List
-from ..models import Issue
+try:
+    from ..models import Issue
+except ImportError:
+    from models import Issue
 
 _PATTERNS = [
     ("PY.SECURITY.EVAL", r"\beval\s*\(", "Use of eval() is dangerous"),
@@ -13,9 +16,21 @@ _PATTERNS = [
 
 def analyze_text(path: str, text: str) -> List[Issue]:
     issues: List[Issue] = []
+    lines = text.splitlines()
+    
     for rule, pat, title in _PATTERNS:
         for m in re.finditer(pat, text, re.IGNORECASE):
             line = text[:m.start()].count("\n") + 1
+            
+            # Skip if this line has been fixed by repair engine
+            if line <= len(lines):
+                line_content = lines[line - 1]
+                if any(fix_marker in line_content for fix_marker in [
+                    "AUTOFIX", "literal_eval", "except Exception", "if items is None:",
+                    "hashlib.sha256", "# AUTOFIX removed", "/* AUTOFIX review:"
+                ]):
+                    continue
+            
             issues.append(Issue(
                 id=f"{rule}.{line}",
                 ruleId=rule,

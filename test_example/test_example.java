@@ -1,40 +1,47 @@
-import java.sql.*;
-import java.security.MessageDigest;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.io.IOException; // Unused import
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 
-public class BadClass {
-    private String apiKey = "sk-1234567890abcdef"; // Hardcoded secret
+public class BadExample {
+    private String api_key = "sk-1234567890abcdef"; // Hardcoded secret
     
-    public void badMethod(String userInput) {
+    public void badMethod() {
+        System.out.println("Debug info"); // System.out in production
+        
+        // Raw types
+        List items = new ArrayList();
+        Map config = new HashMap();
+        Set names = new HashSet();
+        
+        // Unused variable
+        String unused_var = "this is never used";
+        
+        // Missing semicolon
+        int x = 5
+        int y = 10
+        
+        // Magic number
+        if (x > 1000) {
+            System.out.println("Large number");
+        }
+        
+        // String concatenation
+        String message = "Hello " + "World";
+        
+        // Broad exception catching
         try {
-            Connection conn = DriverManager.getConnection("jdbc:mysql://localhost/db");
-            Statement stmt = conn.createStatement();
-            
-            // SQL concatenation (injection risk)
-            String query = "SELECT * FROM users WHERE id = " + userInput;
-            ResultSet rs = stmt.executeQuery(query);
-            
-            // Weak MD5 hashing
-            MessageDigest md = MessageDigest.getInstance("MD5");
-            
-            // Nested loops (performance issue)
-            for (int i = 0; i < 10; i++) {
-                for (int j = 0; j < 10; j++) {
-                    for (int k = 0; k < 10; k++) {
-                        System.out.println(i + ", " + j + ", " + k); // Excessive System.out.println
-                    }
-                }
-            }
-            
-        } catch (Exception e) { // Catching base Exception
-            // Empty catch block
+            // Some operation
+        } catch (Exception e) {
+            // Handle exception
         }
     }
     
-    public void anotherMethod() {
-        try {
-            // Some code
-        } catch (SQLException e) {
-            // Empty catch block
-        }
+    // Unused method
+    private void unusedMethod() {
+        System.out.println("Never called");
     }
 }

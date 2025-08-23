@@ -1,29 +1,38 @@
 #!/bin/bash
+# Bash file with common issues
 
-# Bash test file with various issues
+api_key="sk-1234567890abcdef" # Hardcoded secret
 
-# Use of /tmp without proper safety
-echo "data" > /tmp/unsafe_file
+badMethod() {
+    echo "Debug info" # echo in production
+    
+    # Unused variables
+    unused_var="this is never used"
+    another_unused="also never used"
+    
+    # Magic number
+    if [ ${#unused_var} -gt 1000 ]; then
+        echo "Large string"
+    fi
+    
+    # Unquoted variables
+    echo $unused_var
+    
+    # Command substitution without quotes
+    result=$(ls -la)
+    
+    # Unquoted filenames
+    ls file.txt
+    cat data.txt
+    grep pattern file.txt
+    
+    # Missing error handling
+    rm important_file.txt
+    cp source dest
+    mv old new
+}
 
-# eval executes arbitrary strings
-eval "$1"
-
-# Insecure HTTP download
-curl http://example.com/file
-
-# sudo usage (ensure least-privilege)
-sudo rm -rf /tmp/*
-
-# Consider 'set -euo pipefail' for safety
-set -e
-
-# Use xargs/find -print0 for performance/robustness
-for file in $(find . -name "*.txt"); do
-    echo "Processing $file"
-done
-
-# More issues
-echo "Processing files..."
-for item in $(ls); do
-    echo "Found: $item"
-done
+# Unused function
+unusedFunction() {
+    echo "Never called"
+}

@@ -1,7 +1,7 @@
 from fastapi import FastAPI, UploadFile, File
-from fastapi.responses import JSONResponse
-from typing import List
-from .models import ReviewResult, ReviewMetrics
+from fastapi.responses import JSONResponse, StreamingResponse
+from typing import List, Dict
+from .models import ReviewResult, ReviewMetrics, Issue
 from .engines.python_ast import analyze_python_file
 from .engines.patterns import analyze_text
 from .engines.js_ts import ENGINE as JS_TS_ENGINE
@@ -26,6 +26,9 @@ from .engines.powershell import ENGINE as POWERSHELL_ENGINE
 from .engines.sql_lang import ENGINE as SQL_ENGINE
 from .engines.registry_extra import ENGINES as EXTRA_ENGINES
 from .llm import enrich_with_llm
+from .repair.registry import get_repair_engines
+from .utils.diff import unified_diff
+from .utils.zipper import make_zip
 
 app = FastAPI(title="AI Code Reviewer")
 
@@ -82,6 +85,9 @@ SUPPORTED_EXT = {
     ".ex": "elixir", ".exs": "elixir",
     ".erl": "erlang", ".hrl": "erlang",
     ".clj": "clojure", ".cljs": "clojure", ".cljc": "clojure",
+    ".groovy": "groovy", ".gvy": "groovy",
+    ".nim": "nim",
+    ".cr": "crystal",
     ".f": "fortran", ".for": "fortran", ".f90": "fortran", ".f95": "fortran",
     ".cob": "cobol", ".cbl": "cobol",
     ".pas": "pascal", ".dpr": "pascal",
@@ -182,3 +188,84 @@ async def review(files: List[UploadFile] = File(...)):
         metrics=ReviewMetrics(files=len(files), functions=total_functions, avgComplexity=avg_complexity)
     )
     return JSONResponse(result.model_dump())
+
+@app.post("/api/repair")
+async def repair(files: List[UploadFile] = File(...)):
+    # Build a simple in-memory source map
+    source_map: Dict[str, str] = {}
+    for f in files:
+        name = f.filename or "unknown"
+        content = await f.read()
+        try:
+            text = content.decode("utf-8")
+        except UnicodeDecodeError:
+            text = content.decode("latin-1", errors="ignore")
+        source_map[name] = text
+
+    # Run a quick review to gather issues (reuse existing analyzers)
+    all_issues: Dict[str, List[Issue]] = {k: [] for k in source_map}
+    total_functions = 0
+    complexities = []
+
+    # Reuse your pattern + language dispatch already in /api/review
+    for name, text in source_map.items():
+        ext = _ext(name)
+        # global patterns
+        all_issues[name].extend(analyze_text(name, text))
+        # python
+        if SUPPORTED_EXT.get(ext) == "python":
+            issues, metrics, _ = analyze_python_file(name, text)
+            all_issues[name].extend(issues)
+            total_functions += metrics["functions"]; complexities.append(metrics["complexity"])
+        else:
+            handled = False
+            for eng in ENGINE_REGISTRY:
+                if ext in getattr(eng, "extensions", tuple()):
+                    eng_issues, eng_metrics = eng.analyze(name, text)
+                    all_issues[name].extend(eng_issues)
+                    total_functions += int(eng_metrics.get("functions", 0))
+                    if "complexity" in eng_metrics: complexities.append(float(eng_metrics["complexity"]))
+                    handled = True
+                    break
+
+    # Repair pass
+    patched_files: Dict[str, str] = {}
+    diffs: Dict[str, str] = {}
+    applied_by_file: Dict[str, List[str]] = {}
+
+    repair_engines = get_repair_engines()
+    for name, text in source_map.items():
+        ext = _ext(name)
+        patched = text
+        applied_rules: List[str] = []
+        
+        # First, try language-specific engines
+        for r_eng in repair_engines:
+            if ext in getattr(r_eng, "extensions", tuple()) and r_eng.language != "generic":
+                rr = r_eng.repair(name, patched, all_issues.get(name, []))
+                if rr.applied_fixes:
+                    applied_rules.extend(rr.applied_fixes)
+                patched = rr.patched_text
+        
+        # Then, apply generic engine
+        for r_eng in repair_engines:
+            if r_eng.language == "generic":
+                rr = r_eng.repair(name, patched, all_issues.get(name, []))
+                if rr.applied_fixes:
+                    applied_rules.extend(rr.applied_fixes)
+                patched = rr.patched_text
+        
+        patched_files[name] = patched
+        diffs[name] = unified_diff(text, patched, name)
+        applied_by_file[name] = applied_rules
+
+    # Bundle ZIP
+    blob = make_zip(patched_files)
+    headers = {"Content-Disposition": "attachment; filename=repaired.zip"}
+    meta = {
+        "applied": applied_by_file,
+        "diffs": {k: (v[:50000] if len(v) > 50000 else v) for k, v in diffs.items()},  # truncate huge diffs
+        "metrics": {"files": len(source_map), "functions": total_functions, "avgComplexity": (sum(complexities)/len(complexities)) if complexities else 0.0},
+    }
+    # Return JSON metadata + zip bytes (as separate keys)
+    return JSONResponse({"zip_base64": blob.hex(), "meta": meta})

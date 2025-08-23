@@ -1,40 +1,39 @@
-// Kotlin test file with various issues
-package com.example
+// Kotlin file with common issues
+import java.util.* // Unused import
 
-import java.sql.*
-
-class BadService {
+class BadExample {
+    private val api_key = "sk-1234567890abcdef" // Hardcoded secret
     
-    private val apiKey = "sk-1234567890abcdef" // Hardcoded secret
-    
-    fun badFunction(userInput: String) {
-        // Security issues
-        val query = "SELECT * FROM users WHERE id = $userInput" // SQL concatenation
-        val url = "http://insecure.com" // Insecure HTTP
+    fun badMethod() {
+        println("Debug info") // println in production
         
-        // Global mutable state
-        var globalVar = "bad practice"
+        // Unused variables
+        val unused_var = "this is never used"
+        var another_unused = "also never used"
         
-        // Performance issues
-        for (i in 0..9) {
-            for (j in 0..9) {
-                for (k in 0..9) {
-                    println("$i, $j, $k")
-                }
-            }
+        // Force unwrapping
+        val dangerous: String? = null
+        val forced = dangerous!!
+        
+        // Magic number
+        if (unused_var.length > 1000) {
+            println("Large string")
         }
         
-        // Quality issues
-        try {
-            // Some operation
-        } catch (e: Exception) { // Catching base Exception
-            // Handle exception
-        }
+        // Unsafe cast
+        val obj: Any = "string"
+        val str = obj as String
+        
+        // Mutable collections
+        val mutableList = mutableListOf<String>()
+        val mutableMap = mutableMapOf<String, String>()
+        
+        // var when val could be used
+        var shouldBeVal = "this never changes"
     }
     
-    fun anotherFunction() {
-        // MD5 usage
-        val md = MessageDigest.getInstance("MD5")
-        val hash = md.digest("password".toByteArray())
+    // Unused method
+    private fun unusedMethod() {
+        println("Never called")
     }
 }

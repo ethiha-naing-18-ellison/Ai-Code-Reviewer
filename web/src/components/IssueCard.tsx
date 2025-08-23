@@ -122,6 +122,15 @@ const IssueCard: React.FC<IssueCardProps> = ({ issue }) => {
               <span>Rule ID: {issue.ruleId}</span>
               <span>Issue ID: {issue.id}</span>
             </div>
+            <div className="mt-2">
+              <button
+                title="Auto-fix (try)"
+                onClick={() => alert("Use 'Repair Selected' at the top for now (bulk). Per-issue auto-fix coming soon.")}
+                className="px-2 py-1 text-xs font-medium bg-accent-primary text-white rounded-md hover:opacity-80 transition-opacity duration-200"
+              >
+                Auto-Fix (Preview soon)
+              </button>
+            </div>
           </div>
         </div>
       </div>
