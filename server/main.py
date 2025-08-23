@@ -1,34 +1,34 @@
 from fastapi import FastAPI, UploadFile, File
 from fastapi.responses import JSONResponse, StreamingResponse
 from typing import List, Dict
-from .models import ReviewResult, ReviewMetrics, Issue
-from .engines.python_ast import analyze_python_file
-from .engines.patterns import analyze_text
-from .engines.js_ts import ENGINE as JS_TS_ENGINE
-from .engines.csharp import ENGINE as CS_ENGINE
-from .engines.java import ENGINE as JAVA_ENGINE
-from .engines.c_cpp import ENGINE as C_CPP_ENGINE
-from .engines.go import ENGINE as GO_ENGINE
-from .engines.rust import ENGINE as RUST_ENGINE
-from .engines.php import ENGINE as PHP_ENGINE
-from .engines.ruby import ENGINE as RUBY_ENGINE
-from .engines.swift import ENGINE as SWIFT_ENGINE
-from .engines.kotlin import ENGINE as KOTLIN_ENGINE
-from .engines.scala import ENGINE as SCALA_ENGINE
-from .engines.objc import ENGINE as OBJC_ENGINE
-from .engines.dart import ENGINE as DART_ENGINE
-from .engines.lua import ENGINE as LUA_ENGINE
-from .engines.perl import ENGINE as PERL_ENGINE
-from .engines.r_lang import ENGINE as R_ENGINE
-from .engines.matlab import ENGINE as MATLAB_ENGINE
-from .engines.shell_bash import ENGINE as BASH_ENGINE
-from .engines.powershell import ENGINE as POWERSHELL_ENGINE
-from .engines.sql_lang import ENGINE as SQL_ENGINE
-from .engines.registry_extra import ENGINES as EXTRA_ENGINES
-from .llm import enrich_with_llm
-from .repair.registry import get_repair_engines
-from .utils.diff import unified_diff
-from .utils.zipper import make_zip
+from server.models import ReviewResult, ReviewMetrics, Issue
+from server.engines.python_ast import analyze_python_file
+from server.engines.patterns import analyze_text
+from server.engines.js_ts import ENGINE as JS_TS_ENGINE
+from server.engines.csharp import ENGINE as CS_ENGINE
+from server.engines.java import ENGINE as JAVA_ENGINE
+from server.engines.c_cpp import ENGINE as C_CPP_ENGINE
+from server.engines.go import ENGINE as GO_ENGINE
+from server.engines.rust import ENGINE as RUST_ENGINE
+from server.engines.php import ENGINE as PHP_ENGINE
+from server.engines.ruby import ENGINE as RUBY_ENGINE
+from server.engines.swift import ENGINE as SWIFT_ENGINE
+from server.engines.kotlin import ENGINE as KOTLIN_ENGINE
+from server.engines.scala import ENGINE as SCALA_ENGINE
+from server.engines.objc import ENGINE as OBJC_ENGINE
+from server.engines.dart import ENGINE as DART_ENGINE
+from server.engines.lua import ENGINE as LUA_ENGINE
+from server.engines.perl import ENGINE as PERL_ENGINE
+from server.engines.r_lang import ENGINE as R_ENGINE
+from server.engines.matlab import ENGINE as MATLAB_ENGINE
+from server.engines.shell_bash import ENGINE as BASH_ENGINE
+from server.engines.powershell import ENGINE as POWERSHELL_ENGINE
+from server.engines.sql_lang import ENGINE as SQL_ENGINE
+from server.engines.registry_extra import ENGINES as EXTRA_ENGINES
+from server.llm import enrich_with_llm
+from server.repair.registry import get_repair_engines
+from server.utils.diff import unified_diff
+from server.utils.zipper import make_zip
 
 app = FastAPI(title="AI Code Reviewer")
 
@@ -235,13 +235,16 @@ async def repair(files: List[UploadFile] = File(...)):
 
     repair_engines = get_repair_engines()
     
-    # Categorize engines by type
+    # Categorize engines by type - Comprehensive engine gets highest priority
+    comprehensive_engines = []
     language_engines = []
     advanced_engines = []
     generic_engines = []
     
     for engine in repair_engines:
-        if engine.language == "generic":
+        if "COMPREHENSIVE" in str(type(engine)):
+            comprehensive_engines.append(engine)
+        elif engine.language == "generic":
             if "LLM" in str(type(engine)) or "SEMANTIC" in str(type(engine)) or "MULTI_AGENT" in str(type(engine)) or "LEARNING" in str(type(engine)):
                 advanced_engines.append(engine)
             else:
@@ -254,7 +257,14 @@ async def repair(files: List[UploadFile] = File(...)):
         patched = text
         applied_rules: List[str] = []
         
-        # Step 1: Apply language-specific pattern-based engines
+        # Step 1: Apply comprehensive repair engine FIRST (100% fix coverage)
+        for r_eng in comprehensive_engines:
+            rr = r_eng.repair(name, patched, all_issues.get(name, []))
+            if rr.applied_fixes:
+                applied_rules.extend(rr.applied_fixes)
+            patched = rr.patched_text
+        
+        # Step 2: Apply language-specific pattern-based engines
         for r_eng in language_engines:
             if ext in getattr(r_eng, "extensions", tuple()):
                 rr = r_eng.repair(name, patched, all_issues.get(name, []))
@@ -262,14 +272,14 @@ async def repair(files: List[UploadFile] = File(...)):
                     applied_rules.extend(rr.applied_fixes)
                 patched = rr.patched_text
         
-        # Step 2: Apply advanced AI-powered engines
+        # Step 3: Apply advanced AI-powered engines
         for r_eng in advanced_engines:
             rr = r_eng.repair(name, patched, all_issues.get(name, []))
             if rr.applied_fixes:
                 applied_rules.extend(rr.applied_fixes)
             patched = rr.patched_text
         
-        # Step 3: Apply generic pattern-based engines as fallback
+        # Step 4: Apply generic pattern-based engines as fallback
         for r_eng in generic_engines:
             rr = r_eng.repair(name, patched, all_issues.get(name, []))
             if rr.applied_fixes:

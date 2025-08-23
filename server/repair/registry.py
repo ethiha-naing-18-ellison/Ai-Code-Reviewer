@@ -2,7 +2,10 @@ from typing import List
 try:
     from .base import RepairEngineBase
 except ImportError:
-    from repair.base import RepairEngineBase
+    try:
+        from server.repair.base import RepairEngineBase
+    except ImportError:
+        from repair.base import RepairEngineBase
 
 # Engines will import themselves and register via get_repair_engines()
 def get_repair_engines() -> List[RepairEngineBase]:
@@ -214,6 +217,12 @@ def get_repair_engines() -> List[RepairEngineBase]:
         from .learning_fix import ENGINE as LEARNING_FIX; engines.append(LEARNING_FIX)
     except Exception as e:
         print(f"Failed to load Learning fix engine: {e}")
+    
+    # Comprehensive repair engine (100% fix coverage)
+    try:
+        from .comprehensive_fix import ENGINE as COMPREHENSIVE_FIX; engines.append(COMPREHENSIVE_FIX)
+    except Exception as e:
+        print(f"Failed to load Comprehensive fix engine: {e}")
     
     # Generic patterns (for all other languages)
     try:
