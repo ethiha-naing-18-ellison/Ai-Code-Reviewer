@@ -194,6 +194,27 @@ def get_repair_engines() -> List[RepairEngineBase]:
     except Exception as e:
         print(f"Failed to load Crystal fix engine: {e}")
     
+    # Advanced AI-powered repair engines
+    try:
+        from .llm_fix import ENGINE as LLM_FIX; engines.append(LLM_FIX)
+    except Exception as e:
+        print(f"Failed to load LLM fix engine: {e}")
+    
+    try:
+        from .semantic_fix import ENGINE as SEMANTIC_FIX; engines.append(SEMANTIC_FIX)
+    except Exception as e:
+        print(f"Failed to load Semantic fix engine: {e}")
+    
+    try:
+        from .multi_agent_fix import ENGINE as MULTI_AGENT_FIX; engines.append(MULTI_AGENT_FIX)
+    except Exception as e:
+        print(f"Failed to load Multi-Agent fix engine: {e}")
+    
+    try:
+        from .learning_fix import ENGINE as LEARNING_FIX; engines.append(LEARNING_FIX)
+    except Exception as e:
+        print(f"Failed to load Learning fix engine: {e}")
+    
     # Generic patterns (for all other languages)
     try:
         from .generic_patterns import ENGINE as GENERIC_FIX; engines.append(GENERIC_FIX)

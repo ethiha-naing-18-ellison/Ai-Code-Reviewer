@@ -228,32 +228,53 @@ async def repair(files: List[UploadFile] = File(...)):
                     handled = True
                     break
 
-    # Repair pass
+    # Enhanced Repair pass with AI-powered engines
     patched_files: Dict[str, str] = {}
     diffs: Dict[str, str] = {}
     applied_by_file: Dict[str, List[str]] = {}
 
     repair_engines = get_repair_engines()
+    
+    # Categorize engines by type
+    language_engines = []
+    advanced_engines = []
+    generic_engines = []
+    
+    for engine in repair_engines:
+        if engine.language == "generic":
+            if "LLM" in str(type(engine)) or "SEMANTIC" in str(type(engine)) or "MULTI_AGENT" in str(type(engine)) or "LEARNING" in str(type(engine)):
+                advanced_engines.append(engine)
+            else:
+                generic_engines.append(engine)
+        else:
+            language_engines.append(engine)
+    
     for name, text in source_map.items():
         ext = _ext(name)
         patched = text
         applied_rules: List[str] = []
         
-        # First, try language-specific engines
-        for r_eng in repair_engines:
-            if ext in getattr(r_eng, "extensions", tuple()) and r_eng.language != "generic":
+        # Step 1: Apply language-specific pattern-based engines
+        for r_eng in language_engines:
+            if ext in getattr(r_eng, "extensions", tuple()):
                 rr = r_eng.repair(name, patched, all_issues.get(name, []))
                 if rr.applied_fixes:
                     applied_rules.extend(rr.applied_fixes)
                 patched = rr.patched_text
         
-        # Then, apply generic engine
-        for r_eng in repair_engines:
-            if r_eng.language == "generic":
-                rr = r_eng.repair(name, patched, all_issues.get(name, []))
-                if rr.applied_fixes:
-                    applied_rules.extend(rr.applied_fixes)
-                patched = rr.patched_text
+        # Step 2: Apply advanced AI-powered engines
+        for r_eng in advanced_engines:
+            rr = r_eng.repair(name, patched, all_issues.get(name, []))
+            if rr.applied_fixes:
+                applied_rules.extend(rr.applied_fixes)
+            patched = rr.patched_text
+        
+        # Step 3: Apply generic pattern-based engines as fallback
+        for r_eng in generic_engines:
+            rr = r_eng.repair(name, patched, all_issues.get(name, []))
+            if rr.applied_fixes:
+                applied_rules.extend(rr.applied_fixes)
+            patched = rr.patched_text
         
         patched_files[name] = patched
         diffs[name] = unified_diff(text, patched, name)

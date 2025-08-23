@@ -1,0 +1,111 @@
+{
+  "advanced_repair": {
+    "enabled": true,
+    "engines": {
+      "llm": {
+        "enabled": true,
+        "model": "gpt-4",
+        "max_tokens": 2000,
+        "temperature": 0.1,
+        "api_key_env": "OPENAI_API_KEY",
+        "fallback_enabled": true
+      },
+      "semantic": {
+        "enabled": true,
+        "ast_analysis": true,
+        "pattern_matching": true,
+        "fallback_enabled": true
+      },
+      "multi_agent": {
+        "enabled": true,
+        "agents": {
+          "security": true,
+          "performance": true,
+          "style": true,
+          "logic": true,
+          "refactor": true
+        }
+      },
+      "learning": {
+        "enabled": true,
+        "data_file": "repair_learning_data.pkl",
+        "weights_file": "pattern_weights.json",
+        "auto_save_interval": 10,
+        "similarity_threshold": 0.3
+      }
+    },
+    "execution_order": [
+      "language_specific",
+      "semantic",
+      "multi_agent",
+      "llm",
+      "learning",
+      "generic"
+    ],
+    "performance": {
+      "max_repair_time": 30,
+      "parallel_processing": false,
+      "cache_results": true
+    },
+    "logging": {
+      "enabled": true,
+      "level": "INFO",
+      "file": "advanced_repair.log"
+    }
+  },
+  "issue_categories": {
+    "security": [
+      "sql_injection",
+      "xss",
+      "hardcoded_secrets",
+      "input_validation",
+      "authentication",
+      "authorization"
+    ],
+    "performance": [
+      "slow_loops",
+      "inefficient_algorithms",
+      "memory_leaks",
+      "database_queries",
+      "resource_usage"
+    ],
+    "style": [
+      "naming_conventions",
+      "code_formatting",
+      "documentation",
+      "magic_numbers",
+      "code_complexity"
+    ],
+    "logic": [
+      "null_pointer_exceptions",
+      "error_handling",
+      "algorithm_improvements",
+      "edge_cases",
+      "data_validation"
+    ],
+    "refactor": [
+      "duplicate_code",
+      "long_functions",
+      "complex_conditions",
+      "extract_methods",
+      "simplify_logic"
+    ]
+  },
+  "learning_config": {
+    "pattern_extraction": {
+      "enabled": true,
+      "min_pattern_length": 3,
+      "max_pattern_length": 50
+    },
+    "feedback_processing": {
+      "enabled": true,
+      "weight_adjustment": 0.1,
+      "success_threshold": 0.7
+    },
+    "similarity_detection": {
+      "enabled": true,
+      "jaccard_threshold": 0.3,
+      "cosine_threshold": 0.5
+    }
+  }
+}
